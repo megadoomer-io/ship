@@ -198,7 +198,8 @@ def _parse_snapshot(doc: object) -> ActiveWorkSnapshot:
         raise SnapshotError(f"bad generated_at: {e}") from None
     if generated_at.tzinfo is None:
         raise SnapshotError("generated_at has no UTC offset")
-    tiers = [str(t) for t in doc.get("tiers") or []]
+    raw_tiers = doc.get("tiers")
+    tiers = [str(t) for t in raw_tiers] if isinstance(raw_tiers, list) else []
     raw_items = doc.get("items")
     if not isinstance(raw_items, list):
         raise SnapshotError("items is not a list")
@@ -233,13 +234,11 @@ def get_active_work_snapshot(vault_path: str) -> ActiveWorkSnapshot | None:
     """
     path = pathlib.Path(vault_path).joinpath(*_SNAPSHOT_PATH)
     try:
-        text = path.read_text()
+        doc = json.loads(path.read_text())
     except FileNotFoundError:
         return None
-    try:
-        doc = json.loads(text)
-    except ValueError as e:
-        raise SnapshotError(f"invalid JSON: {e}") from None
+    except (OSError, ValueError) as e:  # ValueError covers bad JSON and non-UTF-8 bytes
+        raise SnapshotError(f"unreadable: {e}") from None
     return _parse_snapshot(doc)
 
 

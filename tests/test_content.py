@@ -723,6 +723,24 @@ class TestActiveWorkSnapshot:
         with pytest.raises(content.SnapshotError):
             content.get_active_work_snapshot(vault)
 
+    def test_non_utf8_snapshot_raises(self, vault: str) -> None:
+        path = _write_snapshot(vault, text="")
+        path.write_bytes(b"\xff\xfe{")
+        with pytest.raises(content.SnapshotError):
+            content.get_active_work_snapshot(vault)
+
+    def test_snapshot_directory_raises(self, vault: str) -> None:
+        (pathlib.Path(vault) / "agents" / "active-work" / "snapshot.json").mkdir()
+        with pytest.raises(content.SnapshotError):
+            content.get_active_work_snapshot(vault)
+
+    @pytest.mark.parametrize("tiers", [7, "in progress", {"0": "x"}])
+    def test_malformed_tiers_ignored(self, vault: str, tiers: object) -> None:
+        _write_snapshot(vault, {"generated_at": "2026-12-28T14:00:00-08:00", "tiers": tiers, "items": [{"tier": 0}]})
+        snap = content.get_active_work_snapshot(vault)
+        assert snap is not None
+        assert snap["groups"][0]["label"] == "tier 0"
+
     @pytest.mark.parametrize(
         ("minutes", "label"),
         [(-5, "just now"), (0, "just now"), (12, "12 min ago"), (125, "2 h ago"), (60 * 72, "3 days ago")],
