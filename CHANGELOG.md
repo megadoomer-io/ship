@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Added
+- Bridge renders Active Work from the `wt` ledger snapshot (`agents/active-work/snapshot.json`), grouped by its precomputed tiers, with the snapshot's age and a stale banner after 2 hours; falls back to INDEX.md when there's no snapshot
 - In-memory content cache with generation-counter invalidation on vault sync
 - Infinite scroll via HTML fragment API endpoints (`/api/feed`, `/api/timeline`, `/api/retros`)
 - Collapsible entries on Porthole (timeline cards) and Bridge (daily entries)

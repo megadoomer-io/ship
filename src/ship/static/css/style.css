@@ -599,3 +599,51 @@ body.filter-active .filter-bar {
     .card { padding: var(--space-md); }
     .filter-bar-inner { padding: 0.4rem 0; }
 }
+
+/* Bridge: active-work ledger snapshot. */
+.snapshot-meta {
+    font-family: var(--font-mono);
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin: 0 0 var(--space-md);
+}
+
+.snapshot-meta.snapshot-stale {
+    color: var(--warning);
+    border: 1px solid color-mix(in srgb, var(--warning), transparent 70%);
+    background: color-mix(in srgb, var(--warning), transparent 88%);
+    border-radius: var(--radius-sm);
+    padding: var(--space-sm) var(--space-md);
+}
+
+.ledger-list {
+    list-style: none;
+    padding-left: 0;
+}
+
+.ledger-item {
+    padding: var(--space-xs) 0;
+    border-bottom: 1px solid var(--border);
+}
+
+.ledger-id,
+.ledger-status,
+.ledger-count {
+    font-family: var(--font-mono);
+    font-size: 0.8em;
+    color: var(--text-muted);
+}
+
+.ledger-id {
+    margin-right: var(--space-sm);
+}
+
+.ledger-status {
+    margin-left: var(--space-sm);
+}
+
+.ledger-details {
+    display: block;
+    font-size: 0.85em;
+    color: var(--text-muted);
+}

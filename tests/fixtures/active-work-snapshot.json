@@ -1,0 +1,42 @@
+{
+ "generated_at": "2026-12-28T14:00:00-08:00",
+ "week": "2026-W53",
+ "tiers": ["in progress", "committed this week", "stretch this week", "reviews / due soon", "rest", "blocked / delegated"],
+ "items": [
+  {"id": "vault#12", "item": "PVTI_a", "type": "Issue", "repo": "mikedougherty/obsidian-vaults", "number": 12,
+   "title": "Ship snapshot renderer", "url": "https://github.com/mikedougherty/obsidian-vaults/issues/12",
+   "state": "OPEN", "state_reason": null, "closed_at": null, "archived": false,
+   "fields": {"Status": "In Progress", "Week": "2026-W53", "Commitment": "Committed", "Session": "gh-ledger-p4@ship"},
+   "tier": 0},
+  {"id": "vault#13", "item": "PVTI_b", "type": "Issue", "repo": "mikedougherty/obsidian-vaults", "number": 13,
+   "title": "Write the cutover runbook", "url": "https://github.com/mikedougherty/obsidian-vaults/issues/13",
+   "state": "OPEN", "state_reason": null, "closed_at": null, "archived": false,
+   "fields": {"Status": "Todo", "Week": "2026-W53", "Commitment": "Committed", "Next": "draft section 5"},
+   "tier": 1},
+  {"id": "missionlane/cerebral#959", "item": "PVTI_c", "type": "PullRequest", "repo": "missionlane/cerebral", "number": 959,
+   "title": "Add kargo skill", "url": "https://github.com/missionlane/cerebral/pull/959",
+   "state": "OPEN", "state_reason": null, "closed_at": null, "archived": false,
+   "fields": {"Status": "Todo", "Lane": "review"},
+   "tier": 3},
+  {"id": "vault#14", "item": "PVTI_d", "type": "Issue", "repo": "mikedougherty/obsidian-vaults", "number": 14,
+   "title": "Renew passport", "url": "https://github.com/mikedougherty/obsidian-vaults/issues/14",
+   "state": "OPEN", "state_reason": null, "closed_at": null, "archived": false,
+   "fields": {"Status": "Blocked", "Org": "personal", "Reason": "waiting on photos"},
+   "tier": 5},
+  {"id": "vault#15", "item": "PVTI_e", "type": "Issue", "repo": "mikedougherty/obsidian-vaults", "number": 15,
+   "title": "Look at the spring garden", "url": "https://github.com/mikedougherty/obsidian-vaults/issues/15",
+   "state": "OPEN", "state_reason": null, "closed_at": null, "archived": false,
+   "fields": {"Status": "Todo", "Snooze": "2027-03-01"},
+   "tier": null}
+ ],
+ "closed": [
+  {"id": "vault#10", "item": "PVTI_f", "type": "Issue", "repo": "mikedougherty/obsidian-vaults", "number": 10,
+   "title": "Retire the old dashboard", "url": "https://github.com/mikedougherty/obsidian-vaults/issues/10",
+   "state": "CLOSED", "state_reason": "NOT_PLANNED", "closed_at": "2026-12-20T18:00:00Z", "archived": false,
+   "fields": {"Status": "Done"}, "tier": null},
+  {"id": "vault#11", "item": "PVTI_g", "type": "Issue", "repo": "mikedougherty/obsidian-vaults", "number": 11,
+   "title": "Build wt", "url": "https://github.com/mikedougherty/obsidian-vaults/issues/11",
+   "state": "CLOSED", "state_reason": "COMPLETED", "closed_at": "2026-12-27T18:00:00Z", "archived": false,
+   "fields": {"Status": "Done"}, "tier": null}
+ ]
+}

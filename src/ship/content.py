@@ -1,5 +1,6 @@
 import contextlib
 import datetime
+import json
 import logging
 import pathlib
 import re
@@ -123,6 +124,135 @@ def get_active_work(vault_path: str) -> str:
     if index.exists():
         return markdown.render(_inline_active_work_docs(vault, index.read_text()))
     return "<p>No active work index found.</p>"
+
+
+SNAPSHOT_STALE_AFTER = datetime.timedelta(hours=2)
+"""The snapshot cron is hourly, so two hours means at least one run was missed."""
+
+_SNAPSHOT_PATH = ("agents", "active-work", "snapshot.json")
+_NOT_UP_NEXT = "not up next"
+
+
+class SnapshotItem(typing.TypedDict):
+    id: str
+    title: str
+    url: str | None
+    type: str
+    status: str
+    details: list[str]
+
+
+class SnapshotGroup(typing.TypedDict):
+    label: str
+    items: list[SnapshotItem]
+
+
+class ActiveWorkSnapshot(typing.TypedDict):
+    generated_at: datetime.datetime
+    week: str
+    groups: list[SnapshotGroup]
+    closed: list[SnapshotItem]
+
+
+class SnapshotError(ValueError):
+    """snapshot.json exists but isn't a snapshot Ship can render."""
+
+
+def _safe_url(value: object) -> str | None:
+    return value if isinstance(value, str) and value.startswith("https://") else None
+
+
+def _snapshot_item(raw: dict[str, typing.Any]) -> SnapshotItem:
+    raw_fields = raw.get("fields")
+    fields: dict[str, typing.Any] = raw_fields if isinstance(raw_fields, dict) else {}
+    status = str(fields.get("Status") or "Todo")
+    if raw.get("state_reason") == "NOT_PLANNED":
+        status = "Dropped"
+    details = [
+        f"due {fields['Due']}" if fields.get("Due") else "",
+        f"week {fields['Week']}" if fields.get("Week") else "",
+        str(fields.get("Commitment") or ""),
+        f"lane {fields['Lane']}" if fields.get("Lane") else "",
+        f"snoozed to {fields['Snooze']}" if fields.get("Snooze") else "",
+        str(fields.get("JIRA") or ""),
+        f"next: {fields['Next']}" if fields.get("Next") else "",
+        f"reason: {fields['Reason']}" if fields.get("Reason") else "",
+        f"session {fields['Session']}" if fields.get("Session") else "",
+    ]
+    return SnapshotItem(
+        id=str(raw.get("id") or ""),
+        title=str(raw.get("title") or "(untitled)"),
+        url=_safe_url(raw.get("url")),
+        type=str(raw.get("type") or ""),
+        status=status,
+        details=[d for d in details if d],
+    )
+
+
+def _parse_snapshot(doc: object) -> ActiveWorkSnapshot:
+    if not isinstance(doc, dict):
+        raise SnapshotError("not a JSON object")
+    try:
+        generated_at = datetime.datetime.fromisoformat(str(doc["generated_at"]))
+    except (KeyError, ValueError) as e:
+        raise SnapshotError(f"bad generated_at: {e}") from None
+    if generated_at.tzinfo is None:
+        raise SnapshotError("generated_at has no UTC offset")
+    tiers = [str(t) for t in doc.get("tiers") or []]
+    raw_items = doc.get("items")
+    if not isinstance(raw_items, list):
+        raise SnapshotError("items is not a list")
+
+    by_tier: dict[int | None, list[SnapshotItem]] = {}
+    for raw in raw_items:
+        if not isinstance(raw, dict):
+            continue
+        tier = raw.get("tier")
+        key = tier if isinstance(tier, int) and not isinstance(tier, bool) and tier >= 0 else None
+        by_tier.setdefault(key, []).append(_snapshot_item(raw))
+
+    # Items arrive ranked by `wt`; keep that order inside each tier.
+    groups = [
+        SnapshotGroup(label=tiers[t] if t < len(tiers) else f"tier {t}", items=by_tier[t])
+        for t in sorted(k for k in by_tier if k is not None)
+    ]
+    if None in by_tier:
+        groups.append(SnapshotGroup(label=_NOT_UP_NEXT, items=by_tier[None]))
+
+    raw_closed = doc.get("closed")
+    closed_raw: list[object] = raw_closed if isinstance(raw_closed, list) else []
+    closed = [_snapshot_item(r) for r in reversed(closed_raw) if isinstance(r, dict)]
+    return ActiveWorkSnapshot(generated_at=generated_at, week=str(doc.get("week") or ""), groups=groups, closed=closed)
+
+
+def get_active_work_snapshot(vault_path: str) -> ActiveWorkSnapshot | None:
+    """The `wt snapshot` file, grouped by its precomputed tiers; None when there is no snapshot.
+
+    Raises:
+        SnapshotError: the file exists but can't be read as a snapshot.
+    """
+    path = pathlib.Path(vault_path).joinpath(*_SNAPSHOT_PATH)
+    try:
+        text = path.read_text()
+    except FileNotFoundError:
+        return None
+    try:
+        doc = json.loads(text)
+    except ValueError as e:
+        raise SnapshotError(f"invalid JSON: {e}") from None
+    return _parse_snapshot(doc)
+
+
+def snapshot_age_label(age: datetime.timedelta) -> str:
+    minutes = max(0, int(age.total_seconds() // 60))
+    if minutes < 1:
+        return "just now"
+    if minutes < 60:
+        return f"{minutes} min ago"
+    hours = minutes // 60
+    if hours < 48:
+        return f"{hours} h ago"
+    return f"{hours // 24} days ago"
 
 
 def get_daily_entries(vault_path: str) -> list[str]:

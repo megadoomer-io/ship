@@ -1,3 +1,5 @@
+import datetime
+import logging
 import os
 
 import flask
@@ -8,6 +10,7 @@ from ship.auth import Role
 from ship.cache import cached
 
 bp = flask.Blueprint("ship", __name__)
+logger = logging.getLogger(__name__)
 
 
 @bp.route("/healthz")
@@ -33,9 +36,31 @@ def bridge() -> str:
         role=flask.g.role,
         actual_role=flask.g.actual_role,
         user=flask.g.user,
-        active_work=cached("active_work", content.get_active_work, vault_path),
+        **_active_work_context(vault_path),
         daily_entries=cached("daily_entries", content.get_daily_entries, vault_path),
     )
+
+
+def _active_work_context(vault_path: str) -> dict[str, object]:
+    """The `wt` snapshot when there is one, else the INDEX.md ledger."""
+    snapshot_error = None
+    try:
+        snapshot = cached("active_work_snapshot", content.get_active_work_snapshot, vault_path)
+    except content.SnapshotError as e:
+        logger.warning("Unreadable active-work snapshot, falling back to INDEX.md: %s", e)
+        snapshot, snapshot_error = None, str(e)
+    if snapshot is None:
+        return {
+            "snapshot": None,
+            "snapshot_error": snapshot_error,
+            "active_work": cached("active_work", content.get_active_work, vault_path),
+        }
+    age = datetime.datetime.now(datetime.UTC) - snapshot["generated_at"]
+    return {
+        "snapshot": snapshot,
+        "snapshot_age": content.snapshot_age_label(age),
+        "snapshot_stale": age > content.SNAPSHOT_STALE_AFTER,
+    }
 
 
 @bp.route("/porthole")

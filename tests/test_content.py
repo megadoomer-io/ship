@@ -1,4 +1,5 @@
 import datetime
+import json
 import pathlib
 
 import flask
@@ -642,3 +643,89 @@ class TestActiveWorkLinkedDocs:
         self._write(vault, "agents/plans/x.md", "# X\n\nescaped\n")
         html = content.get_active_work(vault)
         assert "escaped" not in html
+
+
+FIXTURES = pathlib.Path(__file__).parent / "fixtures"
+
+
+def _write_snapshot(vault: str, doc: object | None = None, text: str | None = None) -> pathlib.Path:
+    path = pathlib.Path(vault) / "agents" / "active-work" / "snapshot.json"
+    if text is None:
+        text = json.dumps(doc) if doc is not None else (FIXTURES / "active-work-snapshot.json").read_text()
+    path.write_text(text)
+    return path
+
+
+class TestActiveWorkSnapshot:
+    def test_none_without_snapshot(self, vault: str) -> None:
+        assert content.get_active_work_snapshot(vault) is None
+
+    def test_groups_by_precomputed_tier(self, vault: str) -> None:
+        _write_snapshot(vault)
+        snap = content.get_active_work_snapshot(vault)
+        assert snap is not None
+        assert snap["week"] == "2026-W53"
+        assert snap["generated_at"] == datetime.datetime.fromisoformat("2026-12-28T14:00:00-08:00")
+        labels = [g["label"] for g in snap["groups"]]
+        assert labels == [
+            "in progress",
+            "committed this week",
+            "reviews / due soon",
+            "blocked / delegated",
+            "not up next",
+        ]
+        assert [i["id"] for i in snap["groups"][0]["items"]] == ["vault#12"]
+
+    def test_item_details(self, vault: str) -> None:
+        _write_snapshot(vault)
+        snap = content.get_active_work_snapshot(vault)
+        assert snap is not None
+        blocked = snap["groups"][3]["items"][0]
+        assert blocked["status"] == "Blocked"
+        assert "reason: waiting on photos" in blocked["details"]
+        committed = snap["groups"][1]["items"][0]
+        assert "next: draft section 5" in committed["details"]
+
+    def test_closed_newest_first_and_dropped_marked(self, vault: str) -> None:
+        _write_snapshot(vault)
+        snap = content.get_active_work_snapshot(vault)
+        assert snap is not None
+        assert [i["id"] for i in snap["closed"]] == ["vault#11", "vault#10"]
+        assert [i["status"] for i in snap["closed"]] == ["Done", "Dropped"]
+
+    def test_tier_label_falls_back_when_tiers_missing(self, vault: str) -> None:
+        _write_snapshot(vault, {"generated_at": "2026-12-28T14:00:00-08:00", "items": [{"id": "x", "tier": 2}]})
+        snap = content.get_active_work_snapshot(vault)
+        assert snap is not None
+        assert snap["groups"][0]["label"] == "tier 2"
+
+    def test_non_https_url_dropped(self, vault: str) -> None:
+        item = {"id": "x", "tier": 0, "url": "javascript:alert(1)"}
+        doc = {"generated_at": "2026-12-28T14:00:00-08:00", "items": [item]}
+        _write_snapshot(vault, doc)
+        snap = content.get_active_work_snapshot(vault)
+        assert snap is not None
+        assert snap["groups"][0]["items"][0]["url"] is None
+
+    @pytest.mark.parametrize(
+        "text",
+        [
+            "{not json",
+            "[]",
+            json.dumps({"items": []}),
+            json.dumps({"generated_at": "yesterday", "items": []}),
+            json.dumps({"generated_at": "2026-12-28T14:00:00", "items": []}),
+            json.dumps({"generated_at": "2026-12-28T14:00:00-08:00", "items": {}}),
+        ],
+    )
+    def test_unreadable_snapshot_raises(self, vault: str, text: str) -> None:
+        _write_snapshot(vault, text=text)
+        with pytest.raises(content.SnapshotError):
+            content.get_active_work_snapshot(vault)
+
+    @pytest.mark.parametrize(
+        ("minutes", "label"),
+        [(-5, "just now"), (0, "just now"), (12, "12 min ago"), (125, "2 h ago"), (60 * 72, "3 days ago")],
+    )
+    def test_age_label(self, minutes: int, label: str) -> None:
+        assert content.snapshot_age_label(datetime.timedelta(minutes=minutes)) == label
