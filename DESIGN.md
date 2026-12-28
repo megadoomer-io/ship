@@ -154,6 +154,12 @@ Collapsible retro entries with metrics table. First entry defaults open.
 - Metrics table: auto-width (not full-width), `--font-mono`, uppercase headers
 - "View activity for this week" link at bottom
 
+### Ledger Snapshot (Bridge)
+
+Active Work rendered from the `wt` snapshot: one collapsible section per tier, items as a flat
+list (`--font-mono` id and status, muted detail line). The snapshot age line is muted; when the
+snapshot is stale it becomes a `--warning` box (tinted with `color-mix()` like badges).
+
 ### View-As Controls (Floating Pill)
 
 Fixed-position controls at bottom-left, matching Portal's `.floating-controls` pattern. Only visible when the user's actual role allows impersonation.
@@ -241,3 +247,4 @@ Ship and Portal both use the `--space-*` token scale from `shared.css` for layou
 | 2026-05-27 | Uppercase group-label h1 headings | Matches Portal's group label treatment (ADMIN, MEDIA, etc.) |
 | 2026-05-27 | Irken font shadow on page headings | Shared pattern from Portal's design system. Shadow size (2rem) was arbitrary, confirmed by user. Differs from Portal's same-size approach. |
 | 2026-05-28 | Migrated layout spacing to `--space-*` tokens | Design system compliance: raw rem values replaced with token references for all layout/structural spacing. Content rhythm (0.75rem) intentionally left as raw values. |
+| 2026-12-28 | `--warning` for the stale-snapshot banner | First Ship use of the shared `--warning` token; staleness is a caution, not an error. |

@@ -1,3 +1,7 @@
+import datetime
+import json
+import pathlib
+
 import pytest
 
 from ship.dev import create_mock_vault
@@ -408,3 +412,68 @@ class TestFilterBar:
         assert response.status_code == 200
         # Per-day entries inside the feed fragment carry data-filterable.
         assert b"data-filterable" in response.data
+
+
+class TestBridgeActiveWork:
+    FIXTURE = pathlib.Path(__file__).parent / "fixtures" / "active-work-snapshot.json"
+
+    def _write_snapshot(self, app, generated_at: datetime.datetime | None = None, text: str | None = None) -> None:
+        if text is None:
+            doc = json.loads(self.FIXTURE.read_text())
+            if generated_at is not None:
+                doc["generated_at"] = generated_at.isoformat()
+            text = json.dumps(doc)
+        path = pathlib.Path(app.config["VAULT_PATH"]) / "agents" / "active-work" / "snapshot.json"
+        path.write_text(text)
+
+    def _get(self, client) -> str:
+        response = client.get("/bridge", headers=auth_headers("testuser", CAPTAIN_GROUPS))
+        assert response.status_code == 200
+        return response.get_data(as_text=True)
+
+    def test_index_fallback_without_snapshot(self, client):
+        html = self._get(client)
+        assert "Ship local development mode" in html
+        assert "data-snapshot-age" not in html
+
+    def test_renders_snapshot_tiers(self, app, client):
+        self._write_snapshot(app, datetime.datetime.now(datetime.UTC) - datetime.timedelta(minutes=10))
+        html = self._get(client)
+        assert "Ship local development mode" not in html
+        assert "In progress" in html
+        assert "Committed this week" in html
+        assert "Blocked / delegated" in html
+        assert 'href="https://github.com/missionlane/cerebral/pull/959"' in html
+        assert "Write the cutover runbook" in html
+        assert "Closed in the last 14 days" in html
+        assert html.index("Ship snapshot renderer") < html.index("Write the cutover runbook")
+
+    def test_fresh_snapshot_has_no_stale_banner(self, app, client):
+        self._write_snapshot(app, datetime.datetime.now(datetime.UTC) - datetime.timedelta(minutes=10))
+        html = self._get(client)
+        assert "10 min ago" in html
+        assert "snapshot-stale" not in html
+        assert "Stale:" not in html
+
+    def test_stale_snapshot_shows_banner(self, app, client):
+        self._write_snapshot(app, datetime.datetime.now(datetime.UTC) - datetime.timedelta(hours=5))
+        html = self._get(client)
+        assert "snapshot-stale" in html
+        assert "Stale:" in html
+        assert "5 h ago" in html
+
+    def test_unreadable_snapshot_falls_back_with_notice(self, app, client):
+        self._write_snapshot(app, text="{broken")
+        html = self._get(client)
+        assert "Ledger snapshot unreadable" in html
+        assert "Ship local development mode" in html
+
+    def test_snapshot_text_is_escaped(self, app, client):
+        doc = {
+            "generated_at": datetime.datetime.now(datetime.UTC).isoformat(),
+            "items": [{"id": "vault#1", "tier": 0, "title": "<script>alert(1)</script>"}],
+        }
+        self._write_snapshot(app, text=json.dumps(doc))
+        html = self._get(client)
+        assert "<script>alert(1)</script>" not in html
+        assert "&lt;script&gt;" in html

@@ -2,13 +2,53 @@
 {% block title %}Bridge{% endblock %}
 {% block crumb %}<span class="sep">/</span>Bridge{% endblock %}
 
+{% macro snapshot_item(item) %}
+<li class="ledger-item" data-filterable>
+    <span class="ledger-id">{{ item.id }}</span>
+    {% if item.url %}<a href="{{ item.url }}">{{ item.title }}</a>{% else %}{{ item.title }}{% endif %}
+    <span class="ledger-status">{{ item.status }}</span>
+    {% if item.details %}<span class="ledger-details">{{ item.details | join(" · ") }}</span>{% endif %}
+</li>
+{% endmacro %}
+
 {% block content %}
 <h1 class="page-heading" data-irken="Bridge">Bridge</h1>
 <p class="page-blurb">Full operational control. Active work and today's entries.</p>
 
 <section class="card">
     <h2>Active Work</h2>
+    {% if snapshot %}
+    <p class="snapshot-meta{% if snapshot_stale %} snapshot-stale{% endif %}" data-snapshot-age>
+        {% if snapshot_stale %}<strong>Stale:</strong> {% endif %}ledger snapshot taken {{ snapshot_age }}
+        ({{ snapshot.generated_at.strftime("%Y-%m-%d %H:%M %z") }}){% if snapshot.week %}, week {{ snapshot.week }}{% endif %}.
+        {% if snapshot_stale %}It refreshes hourly while the laptop is awake, so newer changes aren't shown.{% endif %}
+    </p>
+    <div class="rendered-content">
+        {% for group in snapshot.groups %}
+        <details class="section-collapse section-h2" data-section="ledger-{{ group.label | replace(' ', '-') | replace('/', '') }}"{% if group.label != "not up next" %} open{% endif %}>
+            <summary>{{ group.label | capitalize }} <span class="ledger-count">({{ group['items'] | length }})</span></summary>
+            <div class="section-content"><ul class="ledger-list">
+                {% for item in group['items'] %}{{ snapshot_item(item) }}{% endfor %}
+            </ul></div>
+        </details>
+        {% else %}
+        <p>Nothing open in the ledger.</p>
+        {% endfor %}
+        {% if snapshot.closed %}
+        <details class="section-collapse section-h2" data-section="ledger-closed">
+            <summary>Closed in the last 14 days <span class="ledger-count">({{ snapshot.closed | length }})</span></summary>
+            <div class="section-content"><ul class="ledger-list">
+                {% for item in snapshot.closed %}{{ snapshot_item(item) }}{% endfor %}
+            </ul></div>
+        </details>
+        {% endif %}
+    </div>
+    {% else %}
+    {% if snapshot_error %}
+    <p class="snapshot-meta snapshot-stale"><strong>Ledger snapshot unreadable</strong> ({{ snapshot_error }}). Showing INDEX.md instead.</p>
+    {% endif %}
     <div class="rendered-content">{{ active_work | collapse_sections("bridge") | safe }}</div>
+    {% endif %}
 </section>
 
 {% if daily_entries %}
